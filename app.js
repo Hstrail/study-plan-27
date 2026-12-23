@@ -11,10 +11,11 @@
   const subjects = new Map(plan.subjects.map((s) => [s.key, s]));
   const allTaskIds = new Set(plan.days.flatMap((d) => d.tasks.map((t) => t.id)));
   let completed = loadCompleted();
+  const bootTime = new Date();
+  const bootToday = dateKeyFromDate(bootTime);
   const initial = initialSelection();
   let selectedDate = initial.date;
   let selectionMode = initial.mode;
-  let lastAutoDay = todayKey();
 
   const $ = (selector, root = document) => root.querySelector(selector);
   const $$ = (selector, root = document) => Array.from(root.querySelectorAll(selector));
@@ -51,11 +52,10 @@
     return new Date(y, m - 1, d);
   }
 
-  function todayKey() {
-    const now = new Date();
-    const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, "0");
-    const d = String(now.getDate()).padStart(2, "0");
+  function dateKeyFromDate(date) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, "0");
+    const d = String(date.getDate()).padStart(2, "0");
     return `${y}-${m}-${d}`;
   }
 
@@ -64,7 +64,7 @@
     const fromQuery = params.get("day");
     const manual = params.get("manual") === "1";
     const validQuery = fromQuery && plan.days.some((d) => d.date === fromQuery);
-    const today = todayKey();
+    const today = bootToday;
     const hasToday = plan.days.some((d) => d.date === today);
 
     // 手动选择过的日期才保留；否则默认按当前日期自动定位。
@@ -233,7 +233,7 @@
   }
 
   function renderDayPicker() {
-    const today = todayKey();
+    const today = bootToday;
     const groups = [];
     let currentMonth = "";
 
@@ -252,12 +252,12 @@
 
   function renderDayView() {
     const day = getDay(selectedDate);
-    $("#dayView").innerHTML = dayHtml(day, todayKey());
+    $("#dayView").innerHTML = dayHtml(day, bootToday);
   }
 
   function updateToolbar() {
     const index = plan.days.findIndex((d) => d.date === selectedDate);
-    const today = todayKey();
+    const today = bootToday;
     const inPlan = plan.days.some((d) => d.date === today);
     $("#dayCounter").textContent = `第 ${index + 1} / ${plan.days.length} 天`;
     $("#prevDay").disabled = index <= 0;
@@ -310,8 +310,8 @@
     const el = $("#timeDetect");
     if (!el) return;
 
-    const now = new Date();
-    const today = todayKey();
+    const now = bootTime;
+    const today = bootToday;
     const time = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
     const current = `${now.getMonth() + 1}月${now.getDate()}日 ${time}`;
     const first = plan.days[0].date;
@@ -319,35 +319,16 @@
 
     let status;
     if (selectionMode === "manual") {
-      status = `当前 ${current} · 手动查看 ${dateLabel(selectedDate)}`;
+      status = `系统时间 ${current} · 手动查看 ${dateLabel(selectedDate)}`;
     } else if (today < first) {
-      status = `当前 ${current} · 计划未开始，已定位到第 1 天`;
+      status = `系统时间 ${current} · 计划未开始，已定位到第 1 天`;
     } else if (today > last) {
-      status = `当前 ${current} · 计划已结束，已定位到最后一天`;
+      status = `系统时间 ${current} · 计划已结束，已定位到最后一天`;
     } else {
-      status = `当前 ${current} · 已自动定位到今天`;
+      status = `系统时间 ${current} · 已定位到今天`;
     }
 
     el.innerHTML = `<span class="time-dot" aria-hidden="true"></span>${esc(status)}`;
-  }
-
-  function handleTimeTick() {
-    const today = todayKey();
-    if (today !== lastAutoDay) {
-      lastAutoDay = today;
-      if (selectionMode === "auto") {
-        const first = plan.days[0].date;
-        const last = plan.days[plan.days.length - 1].date;
-        const target = plan.days.some((d) => d.date === today)
-          ? today
-          : today < first
-            ? first
-            : last;
-        selectDate(target, { auto: true });
-        return;
-      }
-    }
-    renderTimeDetect();
   }
 
   function updateProgress() {
@@ -484,7 +465,7 @@
     });
 
     $("#todayBtn").addEventListener("click", () => {
-      const today = todayKey();
+      const today = bootToday;
       if (plan.days.some((d) => d.date === today)) selectDate(today, { scrollOnMobile: true, auto: true });
     });
 
@@ -509,6 +490,7 @@
   function init() {
     $("#statDays").textContent = plan.meta.totalDays;
     $("#statTasks").textContent = plan.meta.totalTasks;
+    renderTimeDetect();
     renderLegend();
     renderNotice();
     renderFooter();
@@ -517,7 +499,6 @@
     renderExamCountdown();
     updateToolbar();
     updateProgress();
-    renderTimeDetect();
     ensureActiveChipVisible();
     bindEvents();
     try {
@@ -533,7 +514,6 @@
     } catch (error) {
       // 忽略 file:// 下的 history 限制。
     }
-    window.setInterval(handleTimeTick, 30000);
   }
 
   init();
