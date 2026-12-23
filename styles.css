@@ -1187,6 +1187,25 @@ body::before {
   align-items: flex-start;
 }
 
+.time-detect {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 17px 0 0;
+  color: var(--muted);
+  font-size: 10.5px;
+  line-height: 1.5;
+}
+
+.time-dot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #16a34a;
+  box-shadow: 0 0 0 4px rgba(22, 163, 74, 0.1);
+}
+
 .exam-countdown {
   width: min(100%, 392px);
   padding: 14px 14px 12px;
